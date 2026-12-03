@@ -145,3 +145,18 @@ def test_log_sig_combine_cuda_float32(deg):
 
     ls_combined = pysiglib.log_sig_combine(ls1.cuda(), ls2.cuda(), dim, deg)
     check_close(ls_expected, ls_combined)
+
+
+@skip_no_cuda
+@pytest.mark.parametrize("dim,deg", [(2, 6), (3, 4), (5, 3)])
+def test_log_sig_join_cuda_matches_cpu(dim, deg):
+    pysiglib.prepare_log_sig(dim, deg, 3)
+    ls = 0.3 * torch.randn(300, pysiglib.log_sig_length(dim, deg), dtype=torch.float64)
+    disp = 0.3 * torch.randn(300, dim, dtype=torch.float64)
+    d_out = torch.randn_like(ls)
+    check_close(pysiglib.log_sig_join(ls, disp, dim, deg),
+                pysiglib.log_sig_join(ls.cuda(), disp.cuda(), dim, deg).cpu())
+    expected = pysiglib.log_sig_join_backprop(d_out, ls, disp, dim, deg)
+    got = pysiglib.log_sig_join_backprop(d_out.cuda(), ls.cuda(), disp.cuda(), dim, deg)
+    for e, g in zip(expected, got):
+        check_close(e, g.cpu())
